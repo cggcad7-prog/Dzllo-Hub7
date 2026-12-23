@@ -1,0 +1,799 @@
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+local Players, RunService, Workspace, HttpService = game:GetService("Players"), game:GetService("RunService"), game:GetService("Workspace"), game:GetService("HttpService")
+local LP, Mouse = Players.LocalPlayer or Players.PlayerAdded:Wait(), Players.LocalPlayer:GetMouse()
+local CFG_DIR, CFG_FILE = "DzlloHub", "DzlloHub/config_v174.json"
+
+_G.DzlloHub = _G.DzlloHub or {}
+local Hub = _G.DzlloHub
+
+local Def = {
+	FOVEnabled = false,
+	FOVSize = 200,
+	SilentAimEnabled = false,
+	AimLineEnabled = false,
+	NoTeamFireEnabled = false,
+	KillNotifyEnabled = false,
+	InfRunEnabled = false,
+	EnemyBoxEnabled = false,
+	EnemyHealthBarEnabled = false,
+	AutoLoadSaved = false,
+}
+
+local function clone(t)
+	local r = {}
+	for k, v in pairs(t) do
+		r[k] = type(v) == "table" and clone(v) or v
+	end
+	return r
+end
+
+Hub.Cfg = clone(Def)
+
+if isfile and readfile then
+	pcall(function()
+		if isfile(CFG_FILE) then
+			local raw = readfile(CFG_FILE)
+			if raw and raw ~= "" then
+				local data = HttpService:JSONDecode(raw)
+				if type(data) == "table" and data.AutoLoadSaved then
+					for k, v in pairs(Def) do
+						if data[k] ~= nil then
+							Hub.Cfg[k] = data[k]
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+local function saveCfg()
+	if not writefile then return end
+	pcall(function()
+		if makefolder and isfolder and not isfolder(CFG_DIR) then
+			makefolder(CFG_DIR)
+		end
+		Hub.Cfg.AutoLoadSaved = true
+		writefile(CFG_FILE, HttpService:JSONEncode(Hub.Cfg))
+	end)
+end
+
+local function resetCfg()
+	if delfile and isfile then
+		pcall(function()
+			if isfile(CFG_FILE) then
+				delfile(CFG_FILE)
+			end
+		end)
+	end
+	Hub.Cfg = clone(Def)
+end
+
+local Win = WindUI:CreateWindow({
+	Title = "Dzllo Hub",
+	Icon = "rbxassetid://90757117594285",
+	Author = "Dzllo Hub",
+	Folder = "DzlloHub",
+	Size = UDim2.fromOffset(540, 420),
+	MinSize = Vector2.new(480, 320),
+	MaxSize = Vector2.new(850, 560),
+	ToggleKey = Enum.KeyCode.LeftShift,
+	Transparent = true,
+	Theme = "Dark",
+	Resizable = true,
+	SideBarWidth = 180,
+	BackgroundImageTransparency = 0.42,
+	HideSearchBar = true,
+	ScrollBarEnabled = false,
+})
+Win:Tag({ Title = "v1.7.4", Icon = "github", Color = Color3.fromHex("#30ff6a"), Radius = 4 })
+
+local T1 = Win:Tab({ Title = "ล็อคเป้า", Icon = "crosshair" }):Section({ Title = "โซนล็อคเป้า", Opened = true })
+local T2 = Win:Tab({ Title = "ร่างกาย", Icon = "user" }):Section({ Title = "โซนร่างกาย", Opened = true })
+local T3 = Win:Tab({ Title = "มองทะลุ", Icon = "eye" }):Section({ Title = "โซนมองทะลุ", Opened = true })
+local T4 = Win:Tab({ Title = "ตั้งค่า", Icon = "settings" }):Section({ Title = "โซนตั้งค่า", Opened = true })
+
+local Gui = Instance.new("ScreenGui")
+Gui.Name, Gui.IgnoreGuiInset, Gui.ResetOnSpawn, Gui.DisplayOrder = "DzlloOverlay_v174", true, false, 999999
+pcall(function()
+	Gui.Parent = gethui and gethui() or LP:WaitForChild("PlayerGui")
+end)
+
+local FovCircle = Instance.new("Frame")
+FovCircle.AnchorPoint, FovCircle.BackgroundTransparency, FovCircle.Parent = Vector2.new(0.5, 0.5), 1, Gui
+Instance.new("UICorner", FovCircle).CornerRadius = UDim.new(1, 0)
+local FovStroke = Instance.new("UIStroke", FovCircle)
+FovStroke.Color, FovStroke.Thickness = Color3.fromRGB(255, 255, 255), 1.6
+
+-- กรอบเส้นสำรอง กรณีตัวรันไม่รองรับ Drawing Line
+local AimLineFrame = Instance.new("Frame")
+AimLineFrame.Name = "DzlloAimLine"
+AimLineFrame.AnchorPoint = Vector2.new(0, 0.5)
+AimLineFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+AimLineFrame.BackgroundTransparency = 0
+AimLineFrame.BorderSizePixel = 0
+AimLineFrame.Visible = false
+AimLineFrame.ZIndex = 50
+AimLineFrame.Parent = Gui
+
+local AimLineStroke = Instance.new("UIStroke")
+AimLineStroke.Color = Color3.fromRGB(15, 15, 15)
+AimLineStroke.Thickness = 1
+AimLineStroke.Parent = AimLineFrame
+
+local Banner = Instance.new("Frame")
+Banner.AnchorPoint, Banner.Position, Banner.Size = Vector2.new(1, 0), UDim2.new(1, -14, 0, 14), UDim2.fromOffset(210, 34)
+Banner.BackgroundColor3, Banner.BackgroundTransparency, Banner.BorderSizePixel, Banner.Visible, Banner.Parent = Color3.fromRGB(18, 18, 22), 0.15, 0, false, Gui
+Instance.new("UICorner", Banner).CornerRadius = UDim.new(0, 6)
+local BStroke = Instance.new("UIStroke", Banner)
+BStroke.Color, BStroke.Thickness = Color3.fromRGB(255, 70, 70), 1.2
+local BLabel = Instance.new("TextLabel", Banner)
+BLabel.Size, BLabel.Position, BLabel.BackgroundTransparency = UDim2.new(1, -12, 1, 0), UDim2.new(0, 6, 0, 0), 1
+BLabel.TextColor3, BLabel.TextSize, BLabel.Font, BLabel.TextXAlignment, BLabel.TextTruncate = Color3.fromRGB(255, 255, 255), 13, Enum.Font.GothamBold, Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd
+
+local killId = 0
+local function notifyKill(name)
+	if not Hub.Cfg.KillNotifyEnabled then return end
+	killId += 1
+	local id = killId
+	BLabel.Text, Banner.Visible = "ฆ่าแล้ว: " .. tostring(name), true
+	task.delay(2.5, function()
+		if killId == id then
+			Banner.Visible = false
+		end
+	end)
+end
+
+Hub.Services = { Players = Players, RunService = RunService, Workspace = Workspace, LP = LP, Mouse = Mouse }
+Hub.UI = { Gui = Gui, FovCircle = FovCircle, AimLineFrame = AimLineFrame, Banner = Banner, notifyKill = notifyKill }
+Hub.ActiveTargetPlayer, Hub.CachedAimPart, Hub.IsAiming = nil, nil, false
+
+local uFov = T1:Toggle({
+	Title = "fov",
+	Default = Hub.Cfg.FOVEnabled,
+	Callback = function(v)
+		Hub.Cfg.FOVEnabled = v
+		FovCircle.Visible = v
+		FovStroke.Color = Color3.fromRGB(255, 255, 255)
+	end,
+})
+
+local uSize = T1:Slider({
+	Title = "ปรับขนาด fov (10 - 500)",
+	Step = 1,
+	Value = { Min = 10, Max = 500, Default = Hub.Cfg.FOVSize },
+	Callback = function(v)
+		Hub.Cfg.FOVSize = math.clamp(tonumber(v) or 200, 10, 500)
+		FovCircle.Size = UDim2.fromOffset(Hub.Cfg.FOVSize * 2, Hub.Cfg.FOVSize * 2)
+	end,
+})
+
+local uSil = T1:Toggle({
+	Title = "Silent Aim",
+	Default = Hub.Cfg.SilentAimEnabled,
+	Callback = function(v)
+		Hub.Cfg.SilentAimEnabled = v
+		if not v then
+			Hub.ActiveTargetPlayer, Hub.CachedAimPart, Hub.IsAiming = nil, nil, false
+			AimLineFrame.Visible = false
+		end
+	end,
+})
+
+local uLine = T1:Toggle({
+	Title = "เส้นเล็ง",
+	Default = Hub.Cfg.AimLineEnabled,
+	Callback = function(v)
+		Hub.Cfg.AimLineEnabled = v
+		if not v then
+			AimLineFrame.Visible = false
+		end
+	end,
+})
+
+local uTeam = T1:Toggle({
+	Title = "ไม่ยิงเพื่อน",
+	Default = Hub.Cfg.NoTeamFireEnabled,
+	Callback = function(v)
+		Hub.Cfg.NoTeamFireEnabled = v
+	end,
+})
+
+local uKill = T1:Toggle({
+	Title = "แจ้งเตือนตอนศัตรูตาย",
+	Default = Hub.Cfg.KillNotifyEnabled,
+	Callback = function(v)
+		Hub.Cfg.KillNotifyEnabled = v
+		if not v then
+			Banner.Visible = false
+		end
+	end,
+})
+
+local uRun = T2:Toggle({
+	Title = "วิ่งไม่จำกัด",
+	Default = Hub.Cfg.InfRunEnabled,
+	Callback = function(v)
+		Hub.Cfg.InfRunEnabled = v
+		local h = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+		if not v and h and h.WalkSpeed > 16 then
+			h.WalkSpeed = 16
+		end
+	end,
+})
+
+local uBox = T3:Toggle({
+	Title = "มองศัตรู",
+	Default = Hub.Cfg.EnemyBoxEnabled,
+	Callback = function(v)
+		Hub.Cfg.EnemyBoxEnabled = v
+		if Hub.syncESPState then
+			Hub.syncESPState()
+		end
+	end,
+})
+
+local uHp = T3:Toggle({
+	Title = "มองเลือดศัตรู",
+	Default = Hub.Cfg.EnemyHealthBarEnabled,
+	Callback = function(v)
+		Hub.Cfg.EnemyHealthBarEnabled = v
+		if Hub.syncESPState then
+			Hub.syncESPState()
+		end
+	end,
+})
+
+local function syncUI()
+	local c = Hub.Cfg
+	uFov:Set(c.FOVEnabled)
+	uSize:Set(c.FOVSize)
+	uSil:Set(c.SilentAimEnabled)
+	uLine:Set(c.AimLineEnabled)
+	uTeam:Set(c.NoTeamFireEnabled)
+	uKill:Set(c.KillNotifyEnabled)
+	uRun:Set(c.InfRunEnabled)
+	uBox:Set(c.EnemyBoxEnabled)
+	uHp:Set(c.EnemyHealthBarEnabled)
+	FovStroke.Color = Color3.fromRGB(255, 255, 255)
+	FovCircle.Visible, FovCircle.Size = c.FOVEnabled, UDim2.fromOffset(c.FOVSize * 2, c.FOVSize * 2)
+	if not c.AimLineEnabled then
+		AimLineFrame.Visible = false
+	end
+end
+
+T4:Button({
+	Title = "เซฟสคริปต์",
+	Callback = function()
+		saveCfg()
+		syncUI()
+		WindUI:Notify({ Title = "เซฟสคริปต์", Content = "บันทึกแล้ว รันใหม่จะทำงานทันที", Duration = 3 })
+	end,
+})
+
+T4:Button({
+	Title = "ไม่เซฟสคริปต์",
+	Callback = function()
+		resetCfg()
+		Hub.ActiveTargetPlayer, Hub.CachedAimPart, Hub.IsAiming = nil, nil, false
+		AimLineFrame.Visible = false
+		Banner.Visible = false
+		syncUI()
+		WindUI:Notify({ Title = "ไม่เซฟสคริปต์", Content = "รีเซ็ตแล้ว รันใหม่ต้องเปิดเองทั้งหมด", Duration = 3 })
+	end,
+})
+local Hub = _G.DzlloHub
+if not Hub or not Hub.Cfg then return end
+
+local Cfg = Hub.Cfg
+local Players, RunService, Workspace = Hub.Services.Players, Hub.Services.RunService, Hub.Services.Workspace
+local LP, Mouse = Hub.Services.LP, Hub.Services.Mouse
+local Gui, FovCircle, AimLineFrame, Banner, notifyKill = Hub.UI.Gui, Hub.UI.FovCircle, Hub.UI.AimLineFrame, Hub.UI.Banner, Hub.UI.notifyKill
+
+if AimLineFrame then
+	AimLineFrame.Visible = false
+end
+
+-- สร้างเส้นขาว-ดำแบบนิ่งคม: เส้นขอบดำด้านนอก + เส้นขาวด้านใน เพื่อให้เส้นตรงและไม่กระพริบตามจอ
+local SnapBorder, SnapLine = nil, nil
+pcall(function()
+	if Drawing and Drawing.new then
+		SnapBorder = Drawing.new("Line")
+		SnapBorder.Visible = false
+		SnapBorder.Thickness = 3.5
+		SnapBorder.Transparency = 0.85
+		SnapBorder.Color = Color3.fromRGB(15, 15, 15)
+
+		SnapLine = Drawing.new("Line")
+		SnapLine.Visible = false
+		SnapLine.Thickness = 1.6
+		SnapLine.Transparency = 1
+		SnapLine.Color = Color3.fromRGB(255, 255, 255)
+	end
+end)
+
+local SilentAimConfig = {
+	Enabled = false,
+	ShowFOV = false,
+	FOVRadius = 200,
+	FOVColor = Color3.fromRGB(255, 255, 255),
+	PlatformMode = "โทรศัพท์ (กลางจอ)",
+	MaxDistMeters = 2000,
+}
+
+local function isTeammate(plr)
+	if not Cfg.NoTeamFireEnabled or not plr then
+		return false
+	end
+	local ok, same = pcall(function()
+		if LP.Team and plr.Team then
+			return LP.Team == plr.Team
+		end
+		if LP.TeamColor and plr.TeamColor and not plr.Neutral and not LP.Neutral then
+			return LP.TeamColor == plr.TeamColor
+		end
+		return false
+	end)
+	return ok and same or false
+end
+
+local function refreshAimState()
+	local ok, aiming = pcall(function()
+		local cam = Workspace.CurrentCamera
+		if cam and cam.FieldOfView < 70 then
+			return true
+		end
+		local char = LP.Character
+		for _, obj in ipairs({ LP, char }) do
+			if obj then
+				for _, name in ipairs({ "Aiming", "ADS", "IsAiming", "Scoped", "Zoom" }) do
+					local attr = obj:GetAttribute(name)
+					if attr == true or (type(attr) == "number" and attr > 0) then
+						return true
+					end
+					local val = obj:FindFirstChild(name, true)
+					if val and ((val:IsA("BoolValue") and val.Value) or ((val:IsA("NumberValue") or val:IsA("IntValue")) and val.Value > 0)) then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end)
+	Hub.IsAiming = ok and aiming or false
+end
+
+local function syncSilentCfg()
+	SilentAimConfig.Enabled = Cfg.SilentAimEnabled
+	SilentAimConfig.ShowFOV = Cfg.FOVEnabled
+	SilentAimConfig.FOVRadius = Cfg.FOVSize
+	SilentAimConfig.FOVColor = Color3.fromRGB(255, 255, 255)
+end
+
+local function getAnchorScreenPos()
+	local cam = Workspace.CurrentCamera
+	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+	if SilentAimConfig.PlatformMode == "คอม (ตามเมาส์)" and Mouse then
+		return Vector2.new(Mouse.X, Mouse.Y)
+	end
+	return Vector2.new(vp.X * 0.5, vp.Y * 0.5)
+end
+
+local function getHeadPart(char)
+	if not char then
+		return nil
+	end
+	local head = char:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		return head
+	end
+	return nil
+end
+
+local function getCandidatesInFOV()
+	local list = {}
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return list
+	end
+
+	local anchor = getAnchorScreenPos()
+	local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LP and not isTeammate(plr) and plr.Character then
+			local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+			local root = plr.Character:FindFirstChild("HumanoidRootPart")
+			local head = getHeadPart(plr.Character)
+			if hum and hum.Health > 0 and root and head then
+				local distStuds = myRoot and (root.Position - myRoot.Position).Magnitude or (root.Position - cam.CFrame.Position).Magnitude
+				if (distStuds * 0.28) <= SilentAimConfig.MaxDistMeters then
+					local screenPos, onScreen = cam:WorldToViewportPoint(head.Position)
+					if onScreen and screenPos.Z > 0 then
+						local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - anchor).Magnitude
+						if screenDist <= SilentAimConfig.FOVRadius then
+							table.insert(list, { Player = plr, Head = head, ScreenDist = screenDist })
+						end
+					end
+				end
+			end
+		end
+	end
+
+	table.sort(list, function(a, b)
+		return a.ScreenDist < b.ScreenDist
+	end)
+	return list
+end
+
+local function updateLockedTarget()
+	if not SilentAimConfig.Enabled then
+		Hub.ActiveTargetPlayer = nil
+		Hub.CachedAimPart = nil
+		return
+	end
+
+	local candidates = getCandidatesInFOV()
+	if #candidates == 0 then
+		Hub.ActiveTargetPlayer = nil
+		Hub.CachedAimPart = nil
+		return
+	end
+
+	local best = candidates[1]
+	Hub.ActiveTargetPlayer = best.Player
+	Hub.CachedAimPart = best.Head
+end
+
+local function hideSnapLine()
+	if AimLineFrame then AimLineFrame.Visible = false end
+	if SnapBorder then
+		pcall(function() SnapBorder.Visible = false end)
+	end
+	if SnapLine then
+		pcall(function() SnapLine.Visible = false end)
+	end
+end
+
+local function updateAimLine()
+	if not Cfg.AimLineEnabled or not Hub.ActiveTargetPlayer or isTeammate(Hub.ActiveTargetPlayer) or not Hub.CachedAimPart or not Hub.CachedAimPart.Parent then
+		hideSnapLine()
+		return
+	end
+
+	local char = Hub.ActiveTargetPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local head = getHeadPart(char)
+	if not char or not hum or hum.Health <= 0 or not head then
+		hideSnapLine()
+		return
+	end
+
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		hideSnapLine()
+		return
+	end
+
+	local vp = cam.ViewportSize
+	local centerX, centerY = vp.X * 0.5, vp.Y * 0.5
+	local headScreen, onScreen = cam:WorldToViewportPoint(head.Position)
+	if not onScreen or headScreen.Z <= 0 then
+		hideSnapLine()
+		return
+	end
+
+	local startVec = Vector2.new(centerX, centerY)
+	local endVec = Vector2.new(headScreen.X, headScreen.Y)
+
+	if SnapLine then
+		pcall(function()
+			if SnapBorder then
+				SnapBorder.From = startVec
+				SnapBorder.To = endVec
+				SnapBorder.Visible = true
+			end
+			SnapLine.From = startVec
+			SnapLine.To = endVec
+			SnapLine.Visible = true
+		end)
+	elseif AimLineFrame then
+		local dx = endVec.X - centerX
+		local dy = endVec.Y - centerY
+		local dist = math.sqrt(dx * dx + dy * dy)
+		if dist < 2 then
+			AimLineFrame.Visible = false
+			return
+		end
+		AimLineFrame.AnchorPoint = Vector2.new(0, 0.5)
+		AimLineFrame.Position = UDim2.fromOffset(centerX, centerY)
+		AimLineFrame.Size = UDim2.fromOffset(dist, 2)
+		AimLineFrame.Rotation = math.deg(math.atan2(dy, dx))
+		AimLineFrame.Visible = true
+	end
+end
+
+pcall(function()
+	if not Hub.HookedSilentNC and hookmetamethod and getnamecallmethod and newcclosure then
+		Hub.HookedSilentNC = true
+
+		local oldNamecall
+		oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+			if SilentAimConfig.Enabled and Hub.ActiveTargetPlayer and not isTeammate(Hub.ActiveTargetPlayer) and Hub.CachedAimPart and Hub.CachedAimPart.Parent and self == Workspace then
+				local callerOk = true
+				if checkcaller then
+					local okCall, isExecutor = pcall(checkcaller)
+					if okCall and isExecutor then
+						callerOk = false
+					end
+				end
+
+				if callerOk then
+					local okMethod, method = pcall(getnamecallmethod)
+					if okMethod and (method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRay" or method == "Raycast") then
+						local args = { ... }
+
+						if (method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRay") and typeof(args[1]) == "Ray" then
+							local origin = args[1].Origin
+							local origLen = args[1].Direction.Magnitude
+							if origLen > 5 then
+								local dir = Hub.CachedAimPart.Position - origin
+								if dir.Magnitude > 0.05 then
+									args[1] = Ray.new(origin, dir.Unit * origLen)
+									return oldNamecall(self, table.unpack(args))
+								end
+							end
+						elseif method == "Raycast" and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
+							local origin = args[1]
+							local origVec = args[2]
+							if origVec.Magnitude > 5 then
+								local dir = Hub.CachedAimPart.Position - origin
+								if dir.Magnitude > 0.05 then
+									args[2] = dir.Unit * origVec.Magnitude
+									return oldNamecall(self, table.unpack(args))
+								end
+							end
+						end
+					end
+				end
+			end
+			return oldNamecall(self, ...)
+		end))
+	end
+end)
+
+local seenHum = {}
+local function hookPlr(plr)
+	if plr == LP then
+		return
+	end
+	local function onChar(char)
+		task.spawn(function()
+			local h = char:WaitForChild("Humanoid", 10)
+			if not h or seenHum[h] then
+				return
+			end
+			seenHum[h] = true
+			local done = false
+			h.Died:Connect(function()
+				if done then
+					return
+				end
+				done = true
+				pcall(function()
+					local mr = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+					local tr = char:FindFirstChild("HumanoidRootPart")
+					if Cfg.KillNotifyEnabled and (Hub.ActiveTargetPlayer == plr or (mr and tr and (mr.Position - tr.Position).Magnitude <= 350)) then
+						notifyKill(plr.DisplayName ~= "" and plr.DisplayName or plr.Name)
+					end
+				end)
+			end)
+		end)
+	end
+	if plr.Character then
+		onChar(plr.Character)
+	end
+	plr.CharacterAdded:Connect(onChar)
+end
+for _, p in ipairs(Players:GetPlayers()) do
+	hookPlr(p)
+end
+Players.PlayerAdded:Connect(hookPlr)
+
+local ESPConfig = {
+	BoxESP = false,
+	HealthBarESP = false,
+	NormalBoxColor = Color3.fromRGB(255, 255, 255),
+	LockedBoxColor = Color3.fromRGB(255, 55, 55),
+}
+
+local ESPEntries = {}
+
+local function getOrCreateESP(plr)
+	if ESPEntries[plr] then
+		return ESPEntries[plr]
+	end
+
+	local box = Instance.new("Frame")
+	box.Name = plr.Name .. "_Box"
+	box.Parent = Gui
+	box.BackgroundTransparency = 1
+	box.BorderSizePixel = 0
+	box.Visible = false
+
+	local boxStroke = Instance.new("UIStroke")
+	boxStroke.Color = ESPConfig.NormalBoxColor
+	boxStroke.Thickness = 1.6
+	boxStroke.LineJoinMode = Enum.LineJoinMode.Miter
+	boxStroke.Parent = box
+
+	local hpBg = Instance.new("Frame")
+	hpBg.Name = plr.Name .. "_HPBg"
+	hpBg.Parent = Gui
+	hpBg.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+	hpBg.BorderSizePixel = 0
+	hpBg.Visible = false
+
+	local hpFill = Instance.new("Frame")
+	hpFill.Name = plr.Name .. "_HPFill"
+	hpFill.Parent = hpBg
+	hpFill.BackgroundColor3 = Color3.fromRGB(60, 235, 110)
+	hpFill.BorderSizePixel = 0
+	hpFill.Size = UDim2.fromScale(1, 1)
+
+	ESPEntries[plr] = {
+		Box = box,
+		BoxStroke = boxStroke,
+		HPBg = hpBg,
+		HPFill = hpFill,
+	}
+	return ESPEntries[plr]
+end
+
+local function hideEntry(entry)
+	if not entry then
+		return
+	end
+	entry.Box.Visible = false
+	entry.HPBg.Visible = false
+end
+
+Hub.syncESPState = function()
+	ESPConfig.BoxESP = Cfg.EnemyBoxEnabled
+	ESPConfig.HealthBarESP = Cfg.EnemyHealthBarEnabled
+	for _, e in pairs(ESPEntries) do
+		if not ESPConfig.BoxESP then
+			e.Box.Visible = false
+		end
+		if not ESPConfig.HealthBarESP then
+			e.HPBg.Visible = false
+		end
+	end
+end
+
+Players.PlayerRemoving:Connect(function(plr)
+	local e = ESPEntries[plr]
+	if e then
+		pcall(function()
+			e.Box:Destroy()
+		end)
+		pcall(function()
+			e.HPBg:Destroy()
+		end)
+		ESPEntries[plr] = nil
+	end
+end)
+
+local stamAttrs = { "Stamina", "Energy", "RunStamina", "Sprint", "SpeedStamina" }
+local lastTargetTick = 0
+
+RunService.RenderStepped:Connect(function()
+	pcall(function()
+		syncSilentCfg()
+		refreshAimState()
+		ESPConfig.BoxESP = Cfg.EnemyBoxEnabled
+		ESPConfig.HealthBarESP = Cfg.EnemyHealthBarEnabled
+
+		local cam = Workspace.CurrentCamera
+		if cam then
+			local vp = cam.ViewportSize
+			local stroke = FovCircle:FindFirstChildOfClass("UIStroke")
+			if stroke then stroke.Color = Color3.fromRGB(255, 255, 255) end
+			FovCircle.Position, FovCircle.Size, FovCircle.Visible = UDim2.fromOffset(vp.X * 0.5, vp.Y * 0.5), UDim2.fromOffset(SilentAimConfig.FOVRadius * 2, SilentAimConfig.FOVRadius * 2), SilentAimConfig.ShowFOV
+		end
+
+		local now = os.clock()
+		if SilentAimConfig.Enabled and (now - lastTargetTick) >= 0.02 then
+			lastTargetTick = now
+			updateLockedTarget()
+		elseif not SilentAimConfig.Enabled then
+			Hub.ActiveTargetPlayer, Hub.CachedAimPart = nil, nil
+		end
+
+		updateAimLine()
+
+		if not cam or (not ESPConfig.BoxESP and not ESPConfig.HealthBarESP) then
+			for _, e in pairs(ESPEntries) do
+				hideEntry(e)
+			end
+			return
+		end
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LP then
+				local entry = getOrCreateESP(plr)
+				local char = plr.Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+
+				if hum and hum.Health > 0 and root then
+					local topScreen, topOn = cam:WorldToViewportPoint(root.Position + Vector3.new(0, 2.35, 0))
+					local botScreen, botOn = cam:WorldToViewportPoint(root.Position - Vector3.new(0, 2.85, 0))
+					local centerScreen, centerOn = cam:WorldToViewportPoint(root.Position)
+
+					if centerOn and centerScreen.Z > 0.5 and (topOn or botOn) then
+						local h = math.clamp(math.abs(botScreen.Y - topScreen.Y), 16, 420)
+						local w = math.clamp(h * 0.42, 10, 240)
+						local x = centerScreen.X - (w * 0.5)
+						local y = topScreen.Y
+
+						entry.Box.Visible = ESPConfig.BoxESP
+						if ESPConfig.BoxESP then
+							entry.Box.Position = UDim2.fromOffset(x, y)
+							entry.Box.Size = UDim2.fromOffset(w, h)
+							entry.BoxStroke.Color = (Hub.ActiveTargetPlayer == plr) and ESPConfig.LockedBoxColor or ESPConfig.NormalBoxColor
+						end
+
+						entry.HPBg.Visible = ESPConfig.HealthBarESP
+						if ESPConfig.HealthBarESP then
+							local hpRatio = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+							entry.HPBg.Position = UDim2.fromOffset(x - 6, y)
+							entry.HPBg.Size = UDim2.fromOffset(3, h)
+							entry.HPFill.Size = UDim2.fromScale(1, hpRatio)
+							entry.HPFill.Position = UDim2.fromScale(0, 1 - hpRatio)
+							entry.HPFill.BackgroundColor3 = Color3.fromHSV(hpRatio * 0.33, 0.9, 1)
+						end
+					else
+						hideEntry(entry)
+					end
+				else
+					hideEntry(entry)
+				end
+			end
+		end
+	end)
+end)
+
+RunService.Heartbeat:Connect(function()
+	if not Cfg.InfRunEnabled then
+		return
+	end
+	pcall(function()
+		local c = LP.Character
+		for _, a in ipairs(stamAttrs) do
+			if type(LP:GetAttribute(a)) == "number" and LP:GetAttribute(a) <= 50 then
+				LP:SetAttribute(a, 100)
+			end
+			if c and type(c:GetAttribute(a)) == "number" and c:GetAttribute(a) <= 50 then
+				c:SetAttribute(a, 100)
+			end
+		end
+		for _, o in ipairs(LP:GetDescendants()) do
+			if (o:IsA("NumberValue") or o:IsA("IntValue")) and o.Value <= 50 then
+				local n = string.lower(o.Name)
+				if string.find(n, "stamina") or string.find(n, "energy") or string.find(n, "sprint") then
+					o.Value = 100
+				end
+			end
+		end
+		local h, r = c and c:FindFirstChildOfClass("Humanoid"), c and c:FindFirstChild("HumanoidRootPart")
+		local cam = Workspace.CurrentCamera
+		if h and r and h.Health > 0 then
+			h.WalkSpeed = 24
+			local lk = cam and Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z) or r.CFrame.LookVector
+			if lk.Magnitude > 0.01 then
+				h:Move(lk.Unit, false)
+			end
+		end
+	end)
+end)
